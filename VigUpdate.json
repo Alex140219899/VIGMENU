@@ -1,14 +1,14 @@
 {
 
-  "current_version": "6.1.26",
+  "current_version": "6.1.27",
 
-  "update_info": "Обновил список сотрудников ОГК",
+  "update_info": "Обновил список ОГК, статья 11.14 У.ЦА",
 
   "update_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigMenu.lua",
 
-  "articles_version": "23",
+  "articles_version": "24",
 
-  "articles_info": "Скрипт полностю обновлен",
+  "articles_info": "Добавлена статья 11.14 У.ЦА",
 
   "articles_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigArticles.json"
 
