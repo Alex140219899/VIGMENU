@@ -1,12 +1,12 @@
 {
 
-  "current_version": "6.1.27",
+  "current_version": "6.1.28",
 
-  "update_info": "Обновил список ОГК, статья 11.14 У.ЦА",
+  "update_info": "Обновил статьи",
 
   "update_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigMenu.lua",
 
-  "articles_version": "24",
+  "articles_version": "25",
 
   "articles_info": "Добавлена статья 11.14 У.ЦА",
 
