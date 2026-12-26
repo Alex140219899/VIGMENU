@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.1")
+script_version("6.2.2")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.1"
+local SCRIPT_VERSION_TEXT = "6.2.2"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -182,6 +182,8 @@ local UPDATE_SCRIPT_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@
 local BINDER_DEFAULT_JSON_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@main/VigCommands.json"
 local BINDER_DEFAULT_JSON_URL = "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigCommands.json"
 local vig_binder_prev_template = nil
+local vig_binder_network_ok = true
+local vig_commands_refresh_busy = false
 
 --- Постоянная папка данных внутри moonloader (не перезаписывается при обновлении .lua).
 local VIG_DATA_DIR_NAME = "VigMenu"
@@ -2169,7 +2171,7 @@ function ensure_binder_default_template()
 			vig_binder_prev_template = read_binder_json_file(get_binder_default_legacy_json_path())
 		end
 	end
-	if download_url_to_file_sync then
+	if vig_binder_network_ok and download_url_to_file_sync then
 		local tmp = (worked_dir .. "/.gwarnn_binder_default_tmp.json"):gsub("\\", "/")
 		if doesFileExist(tmp) then
 			pcall(os.remove, tmp)
@@ -2465,7 +2467,9 @@ save_gwarn_binder_settings = function()
 	return true
 end
 
-function load_gwarn_binder_settings()
+function load_gwarn_binder_settings(allow_network)
+	local prev_network = vig_binder_network_ok
+	vig_binder_network_ok = allow_network ~= false
 	SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
 	gwarn_binder.rp_script_gwarn = ""
 	gwarn_binder.delay_ms_gwarn = 900
@@ -2514,6 +2518,21 @@ function load_gwarn_binder_settings()
 	end
 	try_register_binder_hotkeys()
 	vig_ogk_ensure_defaults()
+	vig_binder_network_ok = prev_network
+end
+
+function vig_refresh_commands_async()
+	if vig_commands_refresh_busy then
+		return
+	end
+	if not lua_thread or not lua_thread.create then
+		return
+	end
+	vig_commands_refresh_busy = true
+	lua_thread.create(function()
+		load_gwarn_binder_settings(true)
+		vig_commands_refresh_busy = false
+	end)
 end
 
 function apply_binder_placeholders(line, player_id, reason)
@@ -3970,7 +3989,8 @@ function process_gwarn_menu_command_arg(arg)
 	end
 	SPEC_JSON_PATH = get_spec_json_path()
 	SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
-	load_gwarn_binder_settings()
+	load_gwarn_binder_settings(false)
+	vig_refresh_commands_async()
 	load_articles(true)
 	arg = arg and arg:match("^%s*(.-)%s*$") or ""
 	if arg == "" then
@@ -4048,7 +4068,8 @@ function try_intercept_outgoing_command(text)
 		local ok, err = pcall(function()
 			SPEC_JSON_PATH = get_spec_json_path()
 			SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
-			load_gwarn_binder_settings()
+			load_gwarn_binder_settings(false)
+			vig_refresh_commands_async()
 			load_articles(false)
 		end)
 		if not ok then
@@ -4552,7 +4573,8 @@ function initialize_commands()
 		end
 		SPEC_JSON_PATH = get_spec_json_path()
 		SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
-		load_gwarn_binder_settings()
+		load_gwarn_binder_settings(false)
+		vig_refresh_commands_async()
 		load_articles(false)
 	end)
 	if not commands_registered_log then
@@ -4943,7 +4965,7 @@ function main()
 
 	SPEC_JSON_PATH = get_spec_json_path()
 	SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
-	load_gwarn_binder_settings()
+	load_gwarn_binder_settings(true)
 	load_articles(true)
 
 	initialize_commands()
