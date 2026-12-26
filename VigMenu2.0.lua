@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.7")
+script_version("6.2.8")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.7"
+local SCRIPT_VERSION_TEXT = "6.2.8"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -3737,6 +3737,10 @@ function vig_render_binder_settings_tabs(panel_h)
 			vig_render_binder_update_tab()
 			imgui.EndTabItem()
 		end
+		if imgui.BeginTabItem(im_utf8("Информация##binder_tab_info")) then
+			vig_render_binder_info_tab()
+			imgui.EndTabItem()
+		end
 		imgui.EndTabBar()
 	end
 end
@@ -4668,7 +4672,8 @@ function vig_license_chat_need_key(prefix)
 	sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Получить ключ: {009EFF}" .. VIG_KEY_BOT_URL .. "{ffffff}  бот " .. VIG_KEY_BOT_NAME, message_color)
 end
 
-function vig_open_key_bot()
+function vig_open_url(url, opened_text, fallback_text)
+	url = tostring(url or "")
 	local opened = false
 	pcall(function()
 		ffi.cdef([[
@@ -4677,14 +4682,49 @@ function vig_open_key_bot()
 	end)
 	pcall(function()
 		local shell32 = ffi.load("shell32")
-		local rc = shell32.ShellExecuteA(nil, "open", VIG_KEY_BOT_URL, nil, nil, 1)
+		local rc = shell32.ShellExecuteA(nil, "open", url, nil, nil, 1)
 		opened = tonumber(ffi.cast("intptr_t", rc)) > 32
 	end)
 	if opened then
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Открываю бота " .. VIG_KEY_BOT_NAME, message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} " .. tostring(opened_text or "Открываю ссылку."), message_color)
 	else
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Откройте бота вручную: " .. VIG_KEY_BOT_URL, message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} " .. tostring(fallback_text or ("Откройте вручную: " .. url)), message_color)
 	end
+end
+
+function vig_open_key_bot()
+	vig_open_url(
+		VIG_KEY_BOT_URL,
+		"Открываю бота " .. VIG_KEY_BOT_NAME,
+		"Откройте бота вручную: " .. VIG_KEY_BOT_URL
+	)
+end
+
+function vig_info_link_row(label, url, open_id, open_text)
+	imgui.Text(im_utf8(label))
+	if imgui.Selectable(im_utf8(url .. "##copy_" .. open_id), false) then
+		if vig_copy_text_to_clipboard(url) then
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Ссылка скопирована.", message_color)
+		end
+	end
+	if imgui.IsItemHovered() then
+		imgui.SetTooltip(im_utf8("Нажмите, чтобы скопировать ссылку"))
+	end
+	if imgui.Button(im_utf8(open_text .. "##" .. open_id), imgui.ImVec2(-1, 28 * custom_dpi)) then
+		vig_open_url(url, "Открываю " .. url, "Откройте вручную: " .. url)
+	end
+end
+
+function vig_render_binder_info_tab()
+	imgui.TextColored(imgui.ImVec4(0.55, 0.75, 1.0, 1.0), im_utf8("Сайт"))
+	imgui.Text(im_utf8("alexbuhoi.forum"))
+	vig_info_link_row("Ссылка:", VIG_LICENSE_URL, "vig_info_site", "Открыть сайт")
+	imgui.Spacing()
+	imgui.Separator()
+	imgui.Spacing()
+	imgui.TextColored(imgui.ImVec4(0.55, 0.75, 1.0, 1.0), im_utf8("Telegram бот"))
+	imgui.Text(im_utf8(VIG_KEY_BOT_NAME))
+	vig_info_link_row("Ссылка:", VIG_KEY_BOT_URL, "vig_info_bot", "Открыть Telegram")
 end
 
 function vig_license_file_path()
