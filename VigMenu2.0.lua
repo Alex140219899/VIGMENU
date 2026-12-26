@@ -8,10 +8,10 @@
   Uses sampRegisterChatCommand + samp.events onSendCommand only (onSendChat removed � Arizona conflict).
 ]]
 
-script_name("Меню выговоров (Vig)")
-script_description("VigMenu: /vigmenu [id] → /gwarn или /demoute")
+script_name("Vigmenu2.0")
+script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.1.29")
+script_version("6.2")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.1.29"
+local SCRIPT_VERSION_TEXT = "6.2"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -339,7 +339,7 @@ local SpecMenu = {
 	input = imgui.new.char[256](),
 }
 
-local GWARN_BINDER_MODAL_TITLE = "Настройки VigMenu##gwarn_binder_modal"
+local GWARN_BINDER_MODAL_TITLE = "Настройки Vigmenu2.0##gwarn_binder_modal"
 
 local SpecBinderUi = {
 	buf_script_gwarn = imgui.new.char[8192](),
@@ -684,7 +684,7 @@ function vig_ogk_fix_log_position()
 	ogk_reopen_binder_modal = true
 	save_gwarn_binder_settings()
 	sampAddChatMessageUtf8(
-		"{009EFF}[Vigmenu]{ffffff} Положение сохранено.",
+		"{009EFF}[Vigmenu2.0]{ffffff} Положение сохранено.",
 		message_color
 	)
 	return true
@@ -755,7 +755,7 @@ function vig_ogk_update_scan()
 			if not ogk_notified[id] and not prev_ids[id] then
 				ogk_notified[id] = true
 				sampAddChatMessageUtf8(
-					"{009EFF}[Vigmenu]{ffffff} В радиусе: "
+					"{009EFF}[Vigmenu2.0]{ffffff} В радиусе: "
 						.. tostring(p.nick)
 						.. " ["
 						.. tostring(id)
@@ -1130,7 +1130,7 @@ function download_url_to_file_sync(dest, url, timeout_sec, quiet)
 			)
 			pcall(
 				sampAddChatMessageUtf8,
-				"{009EFF}[Vigmenu]{ffffff} Таймаут загрузки. С raw GitHub из игры часто так (сеть/регион). Скрипт пробует зеркало jsDelivr — обновите VigMenu.lua. Или положите VigArticles.json вручную в moonloader/VigMenu/",
+				"{009EFF}[Vigmenu2.0]{ffffff} Таймаут загрузки. С raw GitHub из игры часто так (сеть/регион). Скрипт пробует зеркало jsDelivr — обновите VigMenu.lua. Или положите VigArticles.json вручную в moonloader/VigMenu/",
 				message_color
 			)
 		end
@@ -1520,7 +1520,7 @@ end
 function vig_do_download_script()
 	local url = UpdateUi.script_url
 	if url == "" then
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} В манифесте нет update_url.", message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} В манифесте нет update_url.", message_color)
 		return false
 	end
 	local sp = thisScript().path
@@ -1537,7 +1537,7 @@ function vig_do_download_script()
 	local body, new_ver = vig_download_best_script(script_urls, tmp, local_v, manifest_v)
 	if not body or body == "" then
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu]{ffffff} Не удалось скачать VigMenu.lua v."
+			"{009EFF}[Vigmenu2.0]{ffffff} Не удалось скачать VigMenu.lua v."
 				.. manifest_v
 				.. "+ (GitHub недоступен, jsDelivr отдал старый кэш). Замените .lua вручную с GitHub.",
 			message_color
@@ -1550,7 +1550,7 @@ function vig_do_download_script()
 		out = io.open(target:gsub("\\", "/"), "wb")
 	end
 	if not out then
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Не удалось записать .lua (права?).", message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Не удалось записать .lua (права?).", message_color)
 		return false
 	end
 	out:write(body or "")
@@ -1561,17 +1561,17 @@ function vig_do_download_script()
 	pcall(os.remove, tmp)
 	if new_ver and new_ver ~= "" then
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu]{ffffff} Записан VigMenu.lua, версия в файле: "
+			"{009EFF}[Vigmenu2.0]{ffffff} Записан VigMenu.lua, версия в файле: "
 				.. new_ver
 				.. ". Перезагрузка…",
 			message_color
 		)
 	else
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Скрипт записан. Перезагрузка…", message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Скрипт записан. Перезагрузка…", message_color)
 	end
 	local mc = last_manifest_cache
 	if mc and type(mc.update_info) == "string" and vig_version_trim(mc.update_info) ~= "" then
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff}" .. mc.update_info, message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff}" .. mc.update_info, message_color)
 	end
 	wait(900)
 	try_reload_script()
@@ -1593,7 +1593,7 @@ function start_download_script_thread()
 		if not ok_run then
 			print("[gwarnn] ошибка скачивания скрипта: " .. tostring(err_run))
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Ошибка скачивания скрипта (см. консоль MoonLoader).",
+				"{009EFF}[Vigmenu2.0]{ffffff} Ошибка скачивания скрипта (см. консоль MoonLoader).",
 				message_color
 			)
 		end
@@ -1604,7 +1604,7 @@ end
 --- Запуск обновления вне колбэка ImGui (кнопка во вкладках иначе крашит игру).
 function vig_queue_github_check()
 	if UpdateUi.busy or UpdateUi.pending_check or UpdateUi.pending_update then
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Дождитесь окончания операции.", message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Дождитесь окончания операции.", message_color)
 		return
 	end
 	UpdateUi.pending_check = true
@@ -1612,7 +1612,7 @@ end
 
 function vig_queue_github_update(opts)
 	if UpdateUi.busy or UpdateUi.pending_check or UpdateUi.pending_update then
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Подождите, идёт загрузка…", message_color)
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Подождите, идёт загрузка…", message_color)
 		return
 	end
 	UpdateUi.pending_update = true
@@ -1624,7 +1624,7 @@ function vig_do_check_updates()
 	local ok_run, err_run = pcall(function()
 		local m, err = fetch_update_manifest()
 		if not m then
-			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Проверка: " .. tostring(err), message_color)
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Проверка: " .. tostring(err), message_color)
 			return
 		end
 		apply_updates_from_manifest(m)
@@ -1633,7 +1633,7 @@ function vig_do_check_updates()
 		if not UpdateUi.need_script and not UpdateUi.need_articles then
 			if vig_compare_versions(loc, rem) > 0 then
 				sampAddChatMessageUtf8(
-					"{009EFF}[Vigmenu]{ffffff} CDN/GitHub отдал старый VigUpdate.json (v."
+					"{009EFF}[Vigmenu2.0]{ffffff} CDN/GitHub отдал старый VigUpdate.json (v."
 						.. rem
 						.. "). У вас v."
 						.. loc
@@ -1642,7 +1642,7 @@ function vig_do_check_updates()
 				)
 			else
 				sampAddChatMessageUtf8(
-					"{009EFF}[Vigmenu]{ffffff} Обновлений нет. Скрипт у вас: "
+					"{009EFF}[Vigmenu2.0]{ffffff} Обновлений нет. Скрипт у вас: "
 						.. loc
 						.. " | в манифесте: "
 						.. rem
@@ -1654,7 +1654,7 @@ function vig_do_check_updates()
 		end
 		if UpdateUi.need_script then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Доступно обновление скрипта: у вас v."
+				"{009EFF}[Vigmenu2.0]{ffffff} Доступно обновление скрипта: у вас v."
 					.. loc
 					.. ", на GitHub v."
 					.. rem
@@ -1662,23 +1662,23 @@ function vig_do_check_updates()
 				message_color
 			)
 			if type(m.update_info) == "string" and vig_version_trim(m.update_info) ~= "" then
-				sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff}" .. m.update_info, message_color)
+				sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff}" .. m.update_info, message_color)
 			end
 		end
 		if UpdateUi.need_articles and not UpdateUi.need_script then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Доступно обновление только статей VigArticles.json.",
+				"{009EFF}[Vigmenu2.0]{ffffff} Доступно обновление только статей VigArticles.json.",
 				message_color
 			)
 		end
 		if UpdateUi.need_articles and type(m.articles_info) == "string" and vig_version_trim(m.articles_info) ~= "" then
-			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff}" .. m.articles_info, message_color)
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff}" .. m.articles_info, message_color)
 		end
 	end)
 	if not ok_run then
 		print("[gwarnn] ошибка «Проверить»: " .. tostring(err_run))
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu]{ffffff} Ошибка проверки обновлений (см. консоль MoonLoader).",
+			"{009EFF}[Vigmenu2.0]{ffffff} Ошибка проверки обновлений (см. консоль MoonLoader).",
 			message_color
 		)
 	end
@@ -1691,7 +1691,7 @@ function vig_do_github_update(opts)
 	local ok_run, err_run = pcall(function()
 		local m, err = fetch_update_manifest()
 		if not m then
-			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Не удалось получить VigUpdate.json: " .. tostring(err), message_color)
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Не удалось получить VigUpdate.json: " .. tostring(err), message_color)
 			return
 		end
 		last_manifest_cache = m
@@ -1718,7 +1718,7 @@ function vig_do_github_update(opts)
 			local rem = vig_version_trim(m.current_version or "")
 			if vig_compare_versions(loc, rem) > 0 then
 				sampAddChatMessageUtf8(
-					"{009EFF}[Vigmenu]{ffffff} У вас новее: v."
+					"{009EFF}[Vigmenu2.0]{ffffff} У вас новее: v."
 						.. loc
 						.. " | в VigUpdate.json: v."
 						.. rem
@@ -1727,7 +1727,7 @@ function vig_do_github_update(opts)
 				)
 			else
 				sampAddChatMessageUtf8(
-					"{009EFF}[Vigmenu]{ffffff} Актуально. Скрипт у вас: "
+					"{009EFF}[Vigmenu2.0]{ffffff} Актуально. Скрипт у вас: "
 						.. loc
 						.. " | в VigUpdate.json: "
 						.. rem
@@ -1740,7 +1740,7 @@ function vig_do_github_update(opts)
 		if UpdateUi.need_articles then
 			local url = UpdateUi.articles_url
 			if url == "" then
-				sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} В манифесте нет articles_url.", message_color)
+				sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} В манифесте нет articles_url.", message_color)
 			else
 				local tmp = (worked_dir .. "/.gwarnn_new_articles.json"):gsub("\\", "/")
 				if doesFileExist(tmp) then
@@ -1775,17 +1775,17 @@ function vig_do_github_update(opts)
 								write_local_articles_version(tostring(m.articles_version))
 							end
 							load_articles(true)
-							sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} VigArticles.json обновлён.", message_color)
+							sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} VigArticles.json обновлён.", message_color)
 							if type(m.articles_info) == "string" and vig_version_trim(m.articles_info) ~= "" then
-								sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff}" .. m.articles_info, message_color)
+								sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff}" .. m.articles_info, message_color)
 							end
 						else
-							sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Не удалось записать VigArticles.json.", message_color)
+							sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Не удалось записать VigArticles.json.", message_color)
 						end
 					end
 				else
 					sampAddChatMessageUtf8(
-						"{009EFF}[Vigmenu]{ffffff} Ошибка скачивания VigArticles.json (GitHub и зеркало).",
+						"{009EFF}[Vigmenu2.0]{ffffff} Ошибка скачивания VigArticles.json (GitHub и зеркало).",
 						message_color
 					)
 				end
@@ -1799,7 +1799,7 @@ function vig_do_github_update(opts)
 	if not ok_run then
 		print("[gwarnn] ошибка «Обновить с GitHub»: " .. tostring(err_run))
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu]{ffffff} Ошибка обновления (см. консоль MoonLoader).",
+			"{009EFF}[Vigmenu2.0]{ffffff} Ошибка обновления (см. консоль MoonLoader).",
 			message_color
 		)
 	end
@@ -1869,7 +1869,7 @@ function vig_delayed_update_hint_after_welcome()
 		local rem = vig_version_trim(m.current_version or "")
 		if UpdateUi.need_script then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Доступно обновление скрипта (у вас v."
+				"{009EFF}[Vigmenu2.0]{ffffff} Доступно обновление скрипта (у вас v."
 					.. loc
 					.. ", на GitHub v."
 					.. rem
@@ -1877,16 +1877,16 @@ function vig_delayed_update_hint_after_welcome()
 				message_color
 			)
 			if type(m.update_info) == "string" and vig_version_trim(m.update_info) ~= "" then
-				sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff}" .. m.update_info, message_color)
+				sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff}" .. m.update_info, message_color)
 			end
 		elseif UpdateUi.need_articles then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Доступно обновление статей VigArticles.json. Настройки → «Обновить с GitHub».",
+				"{009EFF}[Vigmenu2.0]{ffffff} Доступно обновление статей VigArticles.json. Настройки → «Обновить с GitHub».",
 				message_color
 			)
 		end
 		if UpdateUi.need_articles and type(m.articles_info) == "string" and vig_version_trim(m.articles_info) ~= "" then
-			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff}" .. m.articles_info, message_color)
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff}" .. m.articles_info, message_color)
 		end
 	end)
 end
@@ -3601,7 +3601,7 @@ function vig_render_discipline_log_content(panel_h)
 						if imgui.SmallButton(im_utf8("Коп.##logcpy_" .. i .. "_" .. j)) then
 							if vig_copy_text_to_clipboard(ent) then
 								sampAddChatMessageUtf8(
-									"{009EFF}[Vigmenu]{ffffff} Строка лога скопирована в буфер обмена.",
+									"{009EFF}[Vigmenu2.0]{ffffff} Строка лога скопирована в буфер обмена.",
 									message_color
 								)
 							end
@@ -3808,7 +3808,7 @@ function send_discipline_command(player_id, article_reason, action_type)
 		vig_binder_rp_stop = false
 		if stopped then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Отыгровка приостановлена.",
+				"{009EFF}[Vigmenu2.0]{ffffff} Отыгровка приостановлена.",
 				message_color
 			)
 			return
@@ -3836,7 +3836,7 @@ load_articles = function(quiet)
 		articles_data = {}
 		if not quiet then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Нет VigArticles.json. Путь: " .. SPEC_JSON_PATH,
+				"{009EFF}[Vigmenu2.0]{ffffff} Нет VigArticles.json. Путь: " .. SPEC_JSON_PATH,
 				message_color
 			)
 		end
@@ -3847,7 +3847,7 @@ load_articles = function(quiet)
 		articles_data = {}
 		if not quiet then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Не удалось прочитать JSON: " .. tostring(err),
+				"{009EFF}[Vigmenu2.0]{ffffff} Не удалось прочитать JSON: " .. tostring(err),
 				message_color
 			)
 		end
@@ -3858,7 +3858,7 @@ load_articles = function(quiet)
 	if not contents or #contents == 0 then
 		articles_data = {}
 		if not quiet then
-			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} VigArticles.json пуст.", message_color)
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} VigArticles.json пуст.", message_color)
 		end
 		return
 	end
@@ -3868,7 +3868,7 @@ load_articles = function(quiet)
 		normalize_articles_root(articles_data)
 		if not quiet then
 			sampAddChatMessageUtf8(
-				"{009EFF}[Vigmenu]{ffffff} Загружено разделов: "
+				"{009EFF}[Vigmenu2.0]{ffffff} Загружено разделов: "
 					.. #articles_data
 					.. " | "
 					.. SPEC_JSON_PATH,
@@ -3878,7 +3878,7 @@ load_articles = function(quiet)
 	else
 		articles_data = {}
 		if not quiet then
-			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Ошибка разбора JSON.", message_color)
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Ошибка разбора JSON.", message_color)
 		end
 	end
 end
@@ -3895,7 +3895,7 @@ end
 function process_gwarn_menu_command_arg(arg)
 	if not vig_license_ok then
 		vig_license_reopen = true
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Введите ключ. Без ключа скрипт не работает.", message_color)
+		vig_license_chat_need_key("Введите ключ. Без ключа скрипт не работает.")
 		return
 	end
 	SPEC_JSON_PATH = get_spec_json_path()
@@ -3905,14 +3905,14 @@ function process_gwarn_menu_command_arg(arg)
 	arg = arg and arg:match("^%s*(.-)%s*$") or ""
 	if arg == "" then
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu]{ffffff} Используйте /" .. GWARN_MENU_CMD .. " [id игрока]",
+			"{009EFF}[Vigmenu2.0]{ffffff} Используйте /" .. GWARN_MENU_CMD .. " [id игрока]",
 			message_color
 		)
 		return
 	end
 	if not is_valid_target_id(arg) then
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu]{ffffff} Неверный ID или игрок не в сети (0–999).",
+			"{009EFF}[Vigmenu2.0]{ffffff} Неверный ID или игрок не в сети (0–999).",
 			message_color
 		)
 		return
@@ -3927,7 +3927,7 @@ function process_gwarn_menu_command_arg(arg)
 	end
 	if not spec_imgui_ready then
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu]{ffffff} Ошибка меню ImGui (см. консоль MoonLoader).",
+			"{009EFF}[Vigmenu2.0]{ffffff} Ошибка меню ImGui (см. консоль MoonLoader).",
 			message_color
 		)
 		return
@@ -4175,10 +4175,10 @@ function register_spec_imgui()
 				imgui.ImVec2(380 * custom_dpi, 280 * custom_dpi),
 				imgui.ImVec2(sizeX, sizeY)
 			)
-			imgui.Begin(im_utf8("VigMenu (/" .. GWARN_MENU_CMD .. ")##spec_menu"), SpecMenu.Window, imgui.WindowFlags.NoCollapse)
+			imgui.Begin(im_utf8("Vigmenu2.0 (/" .. GWARN_MENU_CMD .. ")##spec_menu"), SpecMenu.Window, imgui.WindowFlags.NoCollapse)
 			if not is_valid_target_id(spec_target_id) then
 				if not spec_menu_warned_invalid then
-					sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Игрок не в сети или неверный ID.", message_color)
+					sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Игрок не в сети или неверный ID.", message_color)
 					spec_menu_warned_invalid = true
 				end
 				imgui.TextWrapped(
@@ -4283,7 +4283,7 @@ function register_spec_imgui()
 					if imgui.Button(im_utf8("Сохранить##binder_save"), imgui.ImVec2(footer_btn_w, binder_footer_btn_h)) then
 						binder_ui_apply_to_runtime()
 						save_gwarn_binder_settings()
-						sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Настройки сохранены.", message_color)
+						sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Настройки сохранены.", message_color)
 						imgui.CloseCurrentPopup()
 					end
 					imgui.SameLine(0, footer_gap)
@@ -4514,7 +4514,7 @@ function welcome_gwarn_message()
 	local sp = thisScript and thisScript().path or "?"
 	local ver_show = vig_read_script_version_from_path(sp) or SCRIPT_VERSION_TEXT
 	sampAddChatMessageUtf8(
-		"{009EFF}[Vigmenu]{ffffff} Создатель AlexBuhoi | версия "
+		"{009EFF}[Vigmenu2.0]{ffffff} Создатель AlexBuhoi | версия "
 			.. ver_show
 			.. " | FBI/INSD/DRAKE",
 		message_color
@@ -4532,6 +4532,8 @@ end
 
 --- Проверка ключа: без успешного ответа сервера меню, команды и оверлей не запускаются.
 local VIG_LICENSE_URL = "https://alexbuhoi.forum"
+local VIG_KEY_BOT_NAME = "@FBIINSDbot"
+local VIG_KEY_BOT_URL = "https://t.me/FBIINSDbot"
 local vig_license_busy = false
 local vig_license_status = "Введите ключ из бота."
 local vig_license_imgui_ready = false
@@ -4539,6 +4541,30 @@ local VigLicenseUi = {
 	Window = imgui.new.bool(false),
 	input = imgui.new.char[64](),
 }
+
+function vig_license_chat_need_key(prefix)
+	sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} " .. tostring(prefix or "Введите ключ. Без ключа скрипт не откроется."), message_color)
+	sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Получить ключ: {009EFF}" .. VIG_KEY_BOT_URL .. "{ffffff}  бот " .. VIG_KEY_BOT_NAME, message_color)
+end
+
+function vig_open_key_bot()
+	local opened = false
+	pcall(function()
+		ffi.cdef([[
+			void* __stdcall ShellExecuteA(void* hwnd, const char* op, const char* file, const char* params, const char* dir, int show);
+		]])
+	end)
+	pcall(function()
+		local shell32 = ffi.load("shell32")
+		local rc = shell32.ShellExecuteA(nil, "open", VIG_KEY_BOT_URL, nil, nil, 1)
+		opened = tonumber(ffi.cast("intptr_t", rc)) > 32
+	end)
+	if opened then
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Открываю бота " .. VIG_KEY_BOT_NAME, message_color)
+	else
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Откройте бота вручную: " .. VIG_KEY_BOT_URL, message_color)
+	end
+end
 
 function vig_license_file_path()
 	return (get_spec_data_dir() .. "/license.json"):gsub("\\", "/")
@@ -4725,7 +4751,7 @@ function vig_try_authorize(key, silent)
 			vig_license_status = message
 			VigLicenseUi.Window[0] = false
 			if not silent then
-				sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Ключ принят. Скрипт запущен.", message_color)
+				sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Ключ принят. Скрипт запущен.", message_color)
 			end
 		else
 			vig_license_ok = false
@@ -4734,7 +4760,7 @@ function vig_try_authorize(key, silent)
 			if message:find("удал", 1, true) or message:find("не найден", 1, true) then
 				vig_clear_saved_key()
 			end
-			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} " .. message, message_color)
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} " .. message, message_color)
 		end
 		vig_license_busy = false
 	end)
@@ -4755,10 +4781,15 @@ function register_vig_license_imgui()
 		function()
 			imgui.SetNextWindowPos(imgui.ImVec2(sizeX / 2, sizeY / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
 			imgui.SetNextWindowSize(imgui.ImVec2(420 * custom_dpi, 0), imgui.Cond.Always)
-			imgui.Begin(im_utf8("VigMenu — ключ##vig_license"), VigLicenseUi.Window, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.AlwaysAutoResize)
+			imgui.Begin(im_utf8("Vigmenu2.0 — ключ##vig_license"), VigLicenseUi.Window, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.AlwaysAutoResize)
 			imgui.TextWrapped(im_utf8("Без действующего ключа скрипт не запускается."))
-			imgui.TextWrapped(im_utf8("Ключ выдаёт администратор в боте, кнопка «Скрипт»."))
+			imgui.TextWrapped(im_utf8("Ключ выдаёт бот " .. VIG_KEY_BOT_NAME .. ", кнопка «Скрипт»."))
+			imgui.TextWrapped(im_utf8(VIG_KEY_BOT_URL))
 			imgui.TextWrapped(im_utf8("Крестик закрывает окно. Чтобы открыть снова: /vigmenu"))
+			imgui.Spacing()
+			if imgui.Button(im_utf8("Получить ключ в Telegram##vig_bot"), imgui.ImVec2(-1, 30 * custom_dpi)) then
+				vig_open_key_bot()
+			end
 			imgui.Spacing()
 			imgui.PushItemWidth(-1)
 			imgui.InputTextWithHint("##vig_key", im_utf8("XXXX-XXXX-XXXX-XXXX"), VigLicenseUi.input, 64)
@@ -4793,7 +4824,7 @@ function vig_license_gate()
 		return true
 	end
 	VigLicenseUi.Window[0] = true
-	sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Введите ключ. Без ключа скрипт не откроется.", message_color)
+	vig_license_chat_need_key("Введите ключ. Без ключа скрипт не откроется.")
 	while not vig_license_ok do
 		wait(200)
 	end
@@ -4815,7 +4846,7 @@ function vig_license_watch_loop()
 					if message:find("удал", 1, true) or message:find("не найден", 1, true) then
 						vig_clear_saved_key()
 					end
-					sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} " .. message, message_color)
+					sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} " .. message, message_color)
 				end
 			end
 		end
@@ -4831,7 +4862,7 @@ function main()
 		wait(0)
 	end
 	if _G.VIGMENU_GWARNN_LOADED then
-		print("[gwarnn] Уже запущен другой VigMenu — удалите дубликат .lua из папки moonloader (два скрипта = два сообщения в чат).")
+		print("[gwarnn] Уже запущен другой Vigmenu2.0 — удалите дубликат .lua из папки moonloader (два скрипта = два сообщения в чат).")
 		return
 	end
 	_G.VIGMENU_GWARNN_LOADED = true

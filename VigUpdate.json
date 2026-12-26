@@ -1,14 +1,14 @@
 {
 
-  "current_version": "6.1.29",
+  "current_version": "6.2",
 
-  "update_info": "Обновил статьи",
+  "update_info": "Скрипт теперь защищен ключом Vigmenu2.0",
 
   "update_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigMenu.lua",
 
   "articles_version": "26",
 
-  "articles_info": "Добавлена статья 11.14 У.ЦА",
+  "articles_info": "Скрипт теперь защищен ключом Vigmenu2.0",
 
   "articles_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigArticles.json"
 
