@@ -1,6 +1,6 @@
 ---@diagnostic disable: undefined-global, lowercase-global
 --[[
-  Данные: VigArticles.json, VigGwarnBinder.json (настройки), VigGwarnBinderDefault.json (шаблон отыгровки) в moonloader/VigMenu/
+  Данные: VigArticles.json, VigGwarnBinder.json (настройки), VigCommands.json (шаблон отыгровки) в moonloader/VigMenu/
   (создаётся при первом запуске). Обновление .lua с GitHub не затирает эту папку.
   VigArticles.json только с GitHub (старые копии из moonloader не подхватываются).
   /vigmenu [id] or /gw [id] opens menu; gear: RP chains then /gwarn or /demoute. Optional hotkey opens chat with /vigmenu .
@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2")
+script_version("6.2.1")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2"
+local SCRIPT_VERSION_TEXT = "6.2.1"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -178,9 +178,10 @@ local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Alex140219899/VIG
 --- Тот же репозиторий через jsDelivr: у части игроков WinInet с игры не получает raw.githubusercontent.com (таймаут без колбэка).
 local UPDATE_MANIFEST_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@main/VigUpdate.json"
 local VIGARTICLES_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@main/VigArticles.json"
-local UPDATE_SCRIPT_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@main/VigMenu.lua"
-local BINDER_DEFAULT_JSON_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@main/VigGwarnBinderDefault.json"
-local BINDER_DEFAULT_JSON_URL = "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigGwarnBinderDefault.json"
+local UPDATE_SCRIPT_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@main/VigMenu2.0.lua"
+local BINDER_DEFAULT_JSON_URL_JS = "https://cdn.jsdelivr.net/gh/Alex140219899/VIGMENU@main/VigCommands.json"
+local BINDER_DEFAULT_JSON_URL = "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigCommands.json"
+local vig_binder_prev_template = nil
 
 --- Постоянная папка данных внутри moonloader (не перезаписывается при обновлении .lua).
 local VIG_DATA_DIR_NAME = "VigMenu"
@@ -1130,7 +1131,7 @@ function download_url_to_file_sync(dest, url, timeout_sec, quiet)
 			)
 			pcall(
 				sampAddChatMessageUtf8,
-				"{009EFF}[Vigmenu2.0]{ffffff} Таймаут загрузки. С raw GitHub из игры часто так (сеть/регион). Скрипт пробует зеркало jsDelivr — обновите VigMenu.lua. Или положите VigArticles.json вручную в moonloader/VigMenu/",
+				"{009EFF}[Vigmenu2.0]{ffffff} Таймаут загрузки. С raw GitHub из игры часто так (сеть/регион). Скрипт пробует зеркало jsDelivr — обновите VigMenu2.0.lua. Или положите VigArticles.json вручную в moonloader/VigMenu/",
 				message_color
 			)
 		end
@@ -1218,7 +1219,7 @@ function vig_download_timeout_for_url(url, opts)
 	return opts.raw_timeout or 12
 end
 
---- Скачивает VigMenu.lua со всех URL и берёт файл с максимальной версией (jsDelivr часто отдаёт старый кэш).
+--- Скачивает VigMenu2.0.lua со всех URL и берёт файл с максимальной версией (jsDelivr часто отдаёт старый кэш).
 function vig_download_best_script(script_urls, tmp, local_v, manifest_v)
 	local best_body, best_ver, best_url = nil, nil, nil
 	for _, su in ipairs(script_urls) do
@@ -1232,7 +1233,7 @@ function vig_download_best_script(script_urls, tmp, local_v, manifest_v)
 				f:close()
 				local ver = body:match("script_version%s*%(%s*[\"']([^\"']+)[\"']%s*%)")
 				if ver and ver ~= "" then
-					print("[gwarnn] VigMenu.lua v." .. ver .. " ← " .. tostring(su))
+					print("[gwarnn] VigMenu2.0.lua v." .. ver .. " ← " .. tostring(su))
 					if vig_compare_versions(ver, local_v) > 0 then
 						if manifest_v == "" or vig_compare_versions(ver, manifest_v) >= 0 then
 							if not best_ver or vig_compare_versions(ver, best_ver) > 0 then
@@ -1250,12 +1251,12 @@ function vig_download_best_script(script_urls, tmp, local_v, manifest_v)
 		pcall(os.remove, tmp)
 	end
 	if best_ver then
-		print("[gwarnn] выбран VigMenu.lua v." .. best_ver .. " ← " .. tostring(best_url))
+		print("[gwarnn] выбран VigMenu2.0.lua v." .. best_ver .. " ← " .. tostring(best_url))
 	end
 	return best_body, best_ver, best_url
 end
 
---- Версия из VigMenu.lua на GitHub (обход устаревшего VigUpdate.json на jsDelivr).
+--- Версия из VigMenu2.0.lua на GitHub (обход устаревшего VigUpdate.json на jsDelivr).
 function vig_probe_remote_script_max_version(update_url)
 	update_url = tostring(update_url or "")
 	if update_url == "" then
@@ -1281,7 +1282,7 @@ function vig_probe_remote_script_max_version(update_url)
 				local ver = head:match("script_version%s*%(%s*[\"']([^\"']+)[\"']%s*%)")
 				if ver and ver ~= "" then
 					ver = vig_version_trim(ver)
-					print("[gwarnn] probe VigMenu.lua v." .. ver .. " ← " .. tostring(su))
+					print("[gwarnn] probe VigMenu2.0.lua v." .. ver .. " ← " .. tostring(su))
 					if not best_ver or vig_compare_versions(ver, best_ver) > 0 then
 						best_ver = ver
 					end
@@ -1295,7 +1296,7 @@ function vig_probe_remote_script_max_version(update_url)
 	return best_ver
 end
 
---- Если VigUpdate.json от CDN старый, подставляем версию из скачанного VigMenu.lua.
+--- Если VigUpdate.json от CDN старый, подставляем версию из скачанного VigMenu2.0.lua.
 function vig_manifest_with_fresh_script_version(m)
 	if type(m) ~= "table" then
 		return m
@@ -1314,7 +1315,7 @@ function vig_manifest_with_fresh_script_version(m)
 		probed = vig_probe_remote_script_max_version(update_url)
 	end)
 	if not probe_ok then
-		print("[gwarnn] probe VigMenu.lua: " .. tostring(probe_err))
+		print("[gwarnn] probe VigMenu2.0.lua: " .. tostring(probe_err))
 		return m
 	end
 	if not probed or probed == "" then
@@ -1327,7 +1328,7 @@ function vig_manifest_with_fresh_script_version(m)
 		print(
 			"[gwarnn] VigUpdate.json v."
 				.. manifest_v
-				.. " устарел (CDN), в VigMenu.lua на GitHub v."
+				.. " устарел (CDN), в VigMenu2.0.lua на GitHub v."
 				.. probed
 		)
 	end
@@ -1537,7 +1538,7 @@ function vig_do_download_script()
 	local body, new_ver = vig_download_best_script(script_urls, tmp, local_v, manifest_v)
 	if not body or body == "" then
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu2.0]{ffffff} Не удалось скачать VigMenu.lua v."
+			"{009EFF}[Vigmenu2.0]{ffffff} Не удалось скачать VigMenu2.0.lua v."
 				.. manifest_v
 				.. "+ (GitHub недоступен, jsDelivr отдал старый кэш). Замените .lua вручную с GitHub.",
 			message_color
@@ -1561,7 +1562,7 @@ function vig_do_download_script()
 	pcall(os.remove, tmp)
 	if new_ver and new_ver ~= "" then
 		sampAddChatMessageUtf8(
-			"{009EFF}[Vigmenu2.0]{ffffff} Записан VigMenu.lua, версия в файле: "
+			"{009EFF}[Vigmenu2.0]{ffffff} Записан VigMenu2.0.lua, версия в файле: "
 				.. new_ver
 				.. ". Перезагрузка…",
 			message_color
@@ -1898,6 +1899,11 @@ end
 
 function get_binder_default_json_path()
 	ensure_spec_data_dir()
+	return (get_spec_data_dir() .. "/VigCommands.json"):gsub("\\", "/")
+end
+
+function get_binder_default_legacy_json_path()
+	ensure_spec_data_dir()
 	return (get_spec_data_dir() .. "/VigGwarnBinderDefault.json"):gsub("\\", "/")
 end
 
@@ -1907,10 +1913,13 @@ function binder_default_template_candidates()
 		local path = thisScript().path
 		if path and path ~= "" then
 			local dir = path:gsub("\\", "/"):match("^(.*)/[^/]+$") or worked_dir
+			candidates[#candidates + 1] = dir .. "/VigCommands.json"
 			candidates[#candidates + 1] = dir .. "/VigGwarnBinderDefault.json"
 		end
 	end)
+	candidates[#candidates + 1] = worked_dir .. "/VigCommands.json"
 	candidates[#candidates + 1] = worked_dir .. "/VigGwarnBinderDefault.json"
+	candidates[#candidates + 1] = get_binder_default_legacy_json_path()
 	return candidates
 end
 
@@ -2099,47 +2108,104 @@ function binder_default_template_valid(path)
 	return binder_template_has_scripts(read_binder_json_file(path))
 end
 
---- Шаблон отыгровки в moonloader/VigMenu/VigGwarnBinderDefault.json (из папки скрипта или с GitHub).
+function binder_template_field_text(v)
+	if v == nil then
+		return ""
+	end
+	return tostring(v)
+end
+
+function sync_user_binder_with_template(old_tpl, new_tpl)
+	if type(new_tpl) ~= "table" then
+		return false
+	end
+	local keys = {
+		"rp_script_gwarn",
+		"rp_script_fire",
+		"rp_script_dismiss",
+		"delay_ms_gwarn",
+		"delay_ms_fire",
+		"delay_ms_dismiss",
+		"fire_ban_days",
+		"server_cmd_gwarn",
+		"server_cmd_fire",
+		"server_cmd_dismiss",
+	}
+	local changed = false
+	for _, key in ipairs(keys) do
+		local new_v = new_tpl[key]
+		if new_v ~= nil then
+			local cur = gwarn_binder[key]
+			local old_v = type(old_tpl) == "table" and old_tpl[key] or nil
+			if old_v == nil or binder_template_field_text(cur) == binder_template_field_text(old_v) then
+				if key:find("delay_ms_", 1, true) == 1 then
+					new_v = parse_binder_delay_ms(new_v, 900)
+				elseif key == "fire_ban_days" then
+					new_v = clamp_fire_ban_days(new_v)
+				elseif key == "server_cmd_gwarn" then
+					new_v = normalize_server_cmd(new_v, GWARN_SERVER_CMD)
+				elseif key == "server_cmd_fire" then
+					new_v = normalize_server_cmd(new_v, DEMOTE_SERVER_CMD)
+				elseif key == "server_cmd_dismiss" then
+					new_v = normalize_server_cmd(new_v, DISMISS_SERVER_CMD)
+				end
+				if binder_template_field_text(cur) ~= binder_template_field_text(new_v) then
+					gwarn_binder[key] = new_v
+					changed = true
+				end
+			end
+		end
+	end
+	return changed
+end
+
+--- Шаблон отыгровки в moonloader/VigMenu/VigCommands.json. Сначала GitHub, локальный файл только если сеть недоступна.
 function ensure_binder_default_template()
 	local dest = get_binder_default_json_path()
+	if vig_binder_prev_template == nil then
+		if binder_default_template_valid(dest) then
+			vig_binder_prev_template = read_binder_json_file(dest)
+		elseif binder_default_template_valid(get_binder_default_legacy_json_path()) then
+			vig_binder_prev_template = read_binder_json_file(get_binder_default_legacy_json_path())
+		end
+	end
+	if download_url_to_file_sync then
+		local tmp = (worked_dir .. "/.gwarnn_binder_default_tmp.json"):gsub("\\", "/")
+		if doesFileExist(tmp) then
+			pcall(os.remove, tmp)
+		end
+		local urls = vig_urls_cdn_first(BINDER_DEFAULT_JSON_URL_JS, BINDER_DEFAULT_JSON_URL, SCRIPT_VERSION_TEXT)
+		for _, u in ipairs(urls) do
+			if doesFileExist(tmp) then
+				pcall(os.remove, tmp)
+			end
+			if
+				download_url_to_file_sync(tmp, u, vig_download_timeout_for_url(u), true)
+				and doesFileExist(tmp)
+				and binder_default_template_valid(tmp)
+			then
+				if spec_copy_file(tmp, dest) then
+					print("[gwarnn] скачан VigCommands.json → " .. dest)
+					pcall(os.remove, tmp)
+					return true
+				end
+			end
+		end
+		pcall(os.remove, tmp)
+	end
 	if binder_default_template_valid(dest) then
 		return true
 	end
 	if doesFileExist(dest) then
-		print("[gwarnn] повреждён VigGwarnBinderDefault.json — восстановление шаблона...")
+		print("[gwarnn] повреждён VigCommands.json — восстановление шаблона...")
 		pcall(os.remove, dest)
 	end
 	for _, p in ipairs(binder_default_template_candidates()) do
-		if binder_default_template_valid(p) and spec_copy_file(p, dest) then
+		if p ~= dest and binder_default_template_valid(p) and spec_copy_file(p, dest) then
 			print("[gwarnn] скопирован шаблон → " .. dest)
 			return true
 		end
 	end
-	if not download_url_to_file_sync then
-		return false
-	end
-	local tmp = (worked_dir .. "/.gwarnn_binder_default_tmp.json"):gsub("\\", "/")
-	if doesFileExist(tmp) then
-		pcall(os.remove, tmp)
-	end
-	local urls = vig_urls_cdn_first(BINDER_DEFAULT_JSON_URL_JS, BINDER_DEFAULT_JSON_URL, SCRIPT_VERSION_TEXT)
-	for _, u in ipairs(urls) do
-		if doesFileExist(tmp) then
-			pcall(os.remove, tmp)
-		end
-		if
-			download_url_to_file_sync(tmp, u, vig_download_timeout_for_url(u), true)
-			and doesFileExist(tmp)
-			and binder_default_template_valid(tmp)
-		then
-			if spec_copy_file(tmp, dest) then
-				print("[gwarnn] скачан шаблон отыгровки → " .. dest)
-				pcall(os.remove, tmp)
-				return true
-			end
-		end
-	end
-	pcall(os.remove, tmp)
 	return false
 end
 
@@ -2163,7 +2229,7 @@ end
 --- Первый запуск: VigGwarnBinder.json из шаблона (редактируется в настройках и сохраняется отдельно).
 function create_user_binder_from_default()
 	if not ensure_binder_default_template() then
-		print("[gwarnn] нет VigGwarnBinderDefault.json — создаётся пустой VigGwarnBinder.json")
+		print("[gwarnn] нет VigCommands.json — создаётся пустой VigGwarnBinder.json")
 		gwarn_binder.rp_script_gwarn = ""
 		gwarn_binder.delay_ms_gwarn = 900
 		gwarn_binder.rp_script_fire = ""
@@ -2196,7 +2262,7 @@ function ensure_binder_scripts_from_template()
 	end
 	local tpl = read_binder_template_table()
 	if not tpl then
-		print("[gwarnn] не удалось загрузить шаблон отыгровок (VigGwarnBinderDefault.json)")
+		print("[gwarnn] не удалось загрузить шаблон отыгровок (VigCommands.json)")
 		return false
 	end
 	if need_g then
@@ -2422,13 +2488,17 @@ function load_gwarn_binder_settings()
 	gwarn_binder.ogk_log_pos_x = sizeX * 0.78
 	gwarn_binder.ogk_log_pos_y = sizeY * 0.25
 	gwarn_binder.ogk_tagged_nicks = {}
+	ensure_binder_default_template()
 	if not doesFileExist(SPEC_BINDER_JSON_PATH) then
 		create_user_binder_from_default()
 	end
 	local data = read_binder_json_file(SPEC_BINDER_JSON_PATH)
 	if data then
 		apply_binder_table(data)
-		if ensure_binder_scripts_from_template() then
+		local tpl = read_binder_json_file(get_binder_default_json_path())
+		local synced = sync_user_binder_with_template(vig_binder_prev_template, tpl)
+		local filled = ensure_binder_scripts_from_template()
+		if synced or filled then
 			save_gwarn_binder_settings()
 		end
 	else
