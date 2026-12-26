@@ -4618,6 +4618,19 @@ function vig_clear_saved_key()
 	end
 end
 
+function vig_get_game_nick()
+	if not sampGetPlayerIdByCharHandle or not sampGetPlayerNickname then
+		return ""
+	end
+	local ok, id = pcall(function()
+		return select(2, sampGetPlayerIdByCharHandle(PLAYER_PED))
+	end)
+	if not ok or id == nil then
+		return ""
+	end
+	return tostring(sampGetPlayerNickname(id) or "")
+end
+
 function vig_get_hwid()
 	local ok_ffi, ffi = pcall(require, "ffi")
 	if ok_ffi and ffi then
@@ -4678,7 +4691,7 @@ function vig_check_key_with_server(key)
 	local ok_http, response = pcall(function()
 		return requests.post(url, {
 			headers = { ["content-type"] = "application/json" },
-			data = { key = key, hwid = hwid },
+			data = { key = key, hwid = hwid, nick = vig_get_game_nick() },
 			timeout = 15,
 		})
 	end)
