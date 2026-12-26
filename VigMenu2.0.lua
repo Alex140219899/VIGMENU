@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.5")
+script_version("6.2.6")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.5"
+local SCRIPT_VERSION_TEXT = "6.2.6"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -4540,7 +4540,7 @@ function register_spec_imgui()
 										imgui.SameLine()
 										if
 											imgui.Button(
-												im_utf8("Уволить##spec_fire"),
+												im_utf8("Демоут +9##spec_fire"),
 												imgui.ImVec2(btn_w, btn_h)
 											)
 										then
