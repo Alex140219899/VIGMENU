@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.4")
+script_version("6.2.5")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.4"
+local SCRIPT_VERSION_TEXT = "6.2.5"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -5161,27 +5161,26 @@ function register_vig_license_imgui()
 		end,
 		function()
 			imgui.SetNextWindowPos(imgui.ImVec2(sizeX / 2, sizeY / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
-			imgui.SetNextWindowSize(imgui.ImVec2(420 * custom_dpi, 0), imgui.Cond.Always)
-			imgui.Begin(im_utf8("Vigmenu2.0 — ключ##vig_license"), VigLicenseUi.Window, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.AlwaysAutoResize)
-			imgui.TextWrapped(im_utf8("Без действующего ключа скрипт не запускается."))
-			imgui.TextWrapped(im_utf8("Ключ выдаёт бот " .. VIG_KEY_BOT_NAME .. ", кнопка «Скрипт»."))
-			imgui.TextWrapped(im_utf8(VIG_KEY_BOT_URL))
-			imgui.TextWrapped(im_utf8("Крестик закрывает окно. Чтобы открыть снова: /vigmenu"))
-			imgui.Spacing()
-			if imgui.Button(im_utf8("Получить ключ в Telegram##vig_bot"), imgui.ImVec2(-1, 30 * custom_dpi)) then
-				vig_open_key_bot()
-			end
-			imgui.Spacing()
-			imgui.PushItemWidth(-1)
+			imgui.SetNextWindowSize(imgui.ImVec2(332 * custom_dpi, 0), imgui.Cond.Always)
+			imgui.Begin(im_utf8("Ключ##vig_license"), VigLicenseUi.Window, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.AlwaysAutoResize)
+			local confirm_w = 108 * custom_dpi
+			local gap = imgui.GetStyle().ItemSpacing.x
+			local input_w = math.max(120 * custom_dpi, imgui.GetContentRegionAvail().x - confirm_w - gap)
+			imgui.PushItemWidth(input_w)
 			imgui.InputTextWithHint("##vig_key", im_utf8("XXXX-XXXX-XXXX-XXXX"), VigLicenseUi.input, 64)
 			imgui.PopItemWidth()
-			imgui.Spacing()
-			imgui.TextWrapped(im_utf8(vig_license_status or ""))
-			imgui.Spacing()
+			imgui.SameLine()
 			if vig_license_busy then
-				imgui.Text(im_utf8("Проверка…"))
-			elseif imgui.Button(im_utf8("Активировать##vig_activate"), imgui.ImVec2(-1, 30 * custom_dpi)) then
+				imgui.Button(im_utf8("…##vig_activate"), imgui.ImVec2(confirm_w, 0))
+			elseif imgui.Button(im_utf8("Подтвердить##vig_activate"), imgui.ImVec2(confirm_w, 0)) then
 				vig_try_authorize(charbuf_to_utf8(VigLicenseUi.input, 64), false)
+			end
+			if imgui.Button(im_utf8("Перейти в Telegram##vig_bot"), imgui.ImVec2(-1, 0)) then
+				vig_open_key_bot()
+			end
+			local status = tostring(vig_license_status or "")
+			if status ~= "" and status ~= "Введите ключ из бота." then
+				imgui.TextWrapped(im_utf8(status))
 			end
 			imgui.End()
 		end
