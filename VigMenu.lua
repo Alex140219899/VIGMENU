@@ -172,6 +172,7 @@ local worked_dir = getWorkingDirectory():gsub("\\", "/")
 local SCRIPT_VERSION_TEXT = "6.1.29"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
+vig_license_reopen = false
 --- Манифест: VigUpdate.json в репозитории на GitHub (ветка main/master).
 local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigUpdate.json"
 --- Тот же репозиторий через jsDelivr: у части игроков WinInet с игры не получает raw.githubusercontent.com (таймаут без колбэка).
@@ -3893,7 +3894,8 @@ end
 
 function process_gwarn_menu_command_arg(arg)
 	if not vig_license_ok then
-		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Сначала введите ключ. Без ключа скрипт не работает.", message_color)
+		vig_license_reopen = true
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Введите ключ. Без ключа скрипт не работает.", message_color)
 		return
 	end
 	SPEC_JSON_PATH = get_spec_json_path()
@@ -4529,7 +4531,7 @@ function welcome_gwarn_message()
 end
 
 --- Проверка ключа: без успешного ответа сервера меню, команды и оверлей не запускаются.
-local VIG_LICENSE_URL = ""
+local VIG_LICENSE_URL = "https://alexbuhoi.forum"
 local vig_license_busy = false
 local vig_license_status = "Введите ключ из бота."
 local vig_license_imgui_ready = false
@@ -4731,6 +4733,10 @@ function register_vig_license_imgui()
 	end
 	imgui.OnFrame(
 		function()
+			if vig_license_reopen then
+				VigLicenseUi.Window[0] = true
+				vig_license_reopen = false
+			end
 			return VigLicenseUi.Window[0] and true or false
 		end,
 		function()
@@ -4739,6 +4745,7 @@ function register_vig_license_imgui()
 			imgui.Begin(im_utf8("VigMenu — ключ##vig_license"), VigLicenseUi.Window, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.AlwaysAutoResize)
 			imgui.TextWrapped(im_utf8("Без действующего ключа скрипт не запускается."))
 			imgui.TextWrapped(im_utf8("Ключ выдаёт администратор в боте, кнопка «Скрипт»."))
+			imgui.TextWrapped(im_utf8("Крестик закрывает окно. Чтобы открыть снова: /vigmenu"))
 			imgui.Spacing()
 			imgui.PushItemWidth(-1)
 			imgui.InputTextWithHint("##vig_key", im_utf8("XXXX-XXXX-XXXX-XXXX"), VigLicenseUi.input, 64)
@@ -4752,9 +4759,6 @@ function register_vig_license_imgui()
 				vig_try_authorize(charbuf_to_utf8(VigLicenseUi.input, 64), false)
 			end
 			imgui.End()
-			if not VigLicenseUi.Window[0] and not vig_license_ok then
-				VigLicenseUi.Window[0] = true
-			end
 		end
 	)
 	vig_license_imgui_ready = true
@@ -4819,6 +4823,7 @@ function main()
 	end
 	_G.VIGMENU_GWARNN_LOADED = true
 	print("[gwarnn] main() OK — сначала проверка ключа, затем команды и меню")
+	initialize_commands()
 	vig_license_gate()
 	vig_license_watch_loop()
 
