@@ -1,8 +1,8 @@
 {
 
-  "current_version": "6.2.2",
+  "current_version": "6.2.3",
 
-  "update_info": "Скрипт теперь защищен ключом Vigmenu2.0",
+  "update_info": "При входе скрипт читает организацию из /stats",
 
   "update_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigMenu2.0.lua",
 

@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.2")
+script_version("6.2.3")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.2"
+local SCRIPT_VERSION_TEXT = "6.2.3"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -4082,6 +4082,8 @@ end
 
 local gwarn_inner_onSendCommand
 local gwarn_inner_onServerMessage
+local gwarn_inner_onShowDialog
+local gwarn_inner_onSpawn
 
 function gwarn_onServerMessage(color, text)
 	vig_try_log_from_server_message(vig_normalize_incoming_message(text))
@@ -4099,6 +4101,29 @@ function gwarn_onSendCommand(text)
 	end
 end
 
+function gwarn_onShowDialog(dialogId, style, title, button1, button2, text, jsonPayload)
+	local hide = false
+	local ok, result = pcall(vig_handle_stats_dialog, dialogId, title, text)
+	if ok then
+		hide = result and true or false
+	end
+	if hide then
+		return false
+	end
+	if gwarn_inner_onShowDialog then
+		return gwarn_inner_onShowDialog(dialogId, style, title, button1, button2, text, jsonPayload)
+	end
+end
+
+function gwarn_onSpawn()
+	if vig_license_ok then
+		vig_request_stats_read()
+	end
+	if gwarn_inner_onSpawn then
+		return gwarn_inner_onSpawn()
+	end
+end
+
 --- Only onSendCommand (onSendChat hook broke Arizona / second message went to server)
 function ensure_sampev_hooks()
 	if not sampev_ok or not sampev then
@@ -4111,6 +4136,14 @@ function ensure_sampev_hooks()
 	if sampev.onServerMessage ~= gwarn_onServerMessage then
 		gwarn_inner_onServerMessage = sampev.onServerMessage
 		sampev.onServerMessage = gwarn_onServerMessage
+	end
+	if sampev.onShowDialog ~= gwarn_onShowDialog then
+		gwarn_inner_onShowDialog = sampev.onShowDialog
+		sampev.onShowDialog = gwarn_onShowDialog
+	end
+	if sampev.onSpawn ~= gwarn_onSpawn then
+		gwarn_inner_onSpawn = sampev.onSpawn
+		sampev.onSpawn = gwarn_onSpawn
 	end
 end
 
@@ -4792,6 +4825,206 @@ function vig_license_message_for(result, fallback)
 	return fallback or "Ключ не принят."
 end
 
+vig_game_org = ""
+local vig_stats_waiting = false
+local vig_stats_pages = 0
+local vig_stats_upload_pending = false
+local vig_stats_reader_started = false
+
+function vig_game_text_utf8(value)
+	local text = tostring(value or "")
+	if text == "" then
+		return ""
+	end
+	if text:find("Организация", 1, true) or text:find("Основная статистика", 1, true) or text:find("Статистика", 1, true) then
+		return text
+	end
+	local ok, converted = pcall(function()
+		return u8(text)
+	end)
+	if ok and type(converted) == "string" and converted ~= "" then
+		return converted
+	end
+	return text
+end
+
+function vig_strip_dialog_colors(value)
+	return (tostring(value or ""):gsub("{%x%x%x%x%x%x}", ""))
+end
+
+function vig_trim_text(value)
+	return (tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+function vig_parse_org_from_stats(text)
+	local plain = vig_strip_dialog_colors(vig_game_text_utf8(text))
+	for line in plain:gmatch("[^\r\n]+") do
+		if line:find("Организация", 1, true) then
+			local bracket = line:match("%[(.-)%]")
+			if bracket and vig_trim_text(bracket) ~= "" then
+				return vig_trim_text(bracket):sub(1, 64)
+			end
+			local value = line:match("Организация%s*/%s*Ранг%s*:%s*(.+)") or line:match("Организация%s*:%s*(.+)")
+			if value then
+				value = vig_trim_text(value:gsub("%s*/%s*.*$", ""):gsub("\t.*$", ""))
+				if value ~= "" then
+					return value:sub(1, 64)
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function vig_stats_lines(text)
+	local lines = {}
+	local plain = vig_strip_dialog_colors(vig_game_text_utf8(text))
+	for line in plain:gmatch("[^\r\n]+") do
+		lines[#lines + 1] = line
+	end
+	return lines
+end
+
+function vig_stats_item_index(lines, needle)
+	for index, line in ipairs(lines) do
+		if line:find(needle, 1, true) then
+			return index - 1
+		end
+	end
+	return nil
+end
+
+function vig_stats_looks_like_menu(lines)
+	if #lines == 0 or #lines > 12 then
+		return false
+	end
+	for _, line in ipairs(lines) do
+		if line:find("Уровень", 1, true) or line:find("Организация", 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+function vig_upload_game_org()
+	if vig_stats_upload_pending or not vig_license_ok then
+		return
+	end
+	vig_stats_upload_pending = true
+	lua_thread.create(function()
+		local key = vig_load_saved_key()
+		if key ~= "" then
+			vig_check_key_with_server(key)
+		end
+		vig_stats_upload_pending = false
+	end)
+end
+
+function vig_remember_game_org(org)
+	org = vig_trim_text(org)
+	if org == "" then
+		return
+	end
+	local changed = vig_game_org ~= org
+	vig_game_org = org
+	if changed and vig_license_ok then
+		vig_upload_game_org()
+	end
+end
+
+function vig_handle_stats_dialog(dialogId, title, text)
+	local title_plain = vig_strip_dialog_colors(vig_game_text_utf8(title))
+	local org = vig_parse_org_from_stats(text)
+	local own_stats = title_plain:find("Основная статистика", 1, true)
+		or title_plain:find("Статистика персонажа", 1, true)
+		or title_plain:match("%[ID:%s*%d+%]")
+		or tonumber(dialogId) == 235
+	if org then
+		local hide = vig_stats_waiting
+		vig_remember_game_org(org)
+		if hide then
+			vig_stats_waiting = false
+			vig_stats_pages = 0
+			sampSendDialogResponse(dialogId, 0, 0, "")
+			return true
+		end
+		return false
+	end
+	if not vig_stats_waiting or not own_stats then
+		return false
+	end
+	vig_stats_pages = vig_stats_pages + 1
+	if vig_stats_pages > 6 then
+		vig_stats_waiting = false
+		sampSendDialogResponse(dialogId, 0, 0, "")
+		return true
+	end
+	local lines = vig_stats_lines(text)
+	local next_item = vig_stats_item_index(lines, "Следующая страница")
+	if next_item then
+		sampSendDialogResponse(dialogId, 1, next_item, "")
+		return true
+	end
+	if vig_stats_looks_like_menu(lines) then
+		local stats_item = vig_stats_item_index(lines, "Статистика")
+		sampSendDialogResponse(dialogId, 1, stats_item or 0, "")
+		return true
+	end
+	vig_stats_waiting = false
+	sampSendDialogResponse(dialogId, 0, 0, "")
+	return true
+end
+
+function vig_player_ready_for_stats()
+	if sampIsLocalPlayerSpawned then
+		local ok, spawned = pcall(sampIsLocalPlayerSpawned)
+		if ok and spawned then
+			return true
+		end
+	end
+	local ok, id = pcall(function()
+		return select(2, sampGetPlayerIdByCharHandle(PLAYER_PED))
+	end)
+	return ok and id ~= nil
+end
+
+function vig_request_stats_read()
+	if not vig_license_ok or vig_stats_waiting then
+		return
+	end
+	lua_thread.create(function()
+		local waited = 0
+		while not vig_player_ready_for_stats() and waited < 40 do
+			wait(250)
+			waited = waited + 1
+		end
+		if not vig_license_ok or not vig_player_ready_for_stats() then
+			return
+		end
+		wait(800)
+		pcall(ensure_sampev_hooks)
+		vig_stats_waiting = true
+		vig_stats_pages = 0
+		sampSendChat("/stats")
+		local ticks = 0
+		while vig_stats_waiting and ticks < 40 do
+			wait(200)
+			ticks = ticks + 1
+		end
+		vig_stats_waiting = false
+	end)
+end
+
+function vig_start_stats_reader()
+	if vig_stats_reader_started then
+		vig_request_stats_read()
+		return
+	end
+	vig_stats_reader_started = true
+	pcall(ensure_sampev_hooks)
+	vig_request_stats_read()
+end
+
 function vig_check_key_with_server(key)
 	key = vig_normalize_key(key)
 	if key == "" then
@@ -4809,7 +5042,7 @@ function vig_check_key_with_server(key)
 	local ok_http, response = pcall(function()
 		return requests.post(url, {
 			headers = { ["content-type"] = "application/json" },
-			data = { key = key, hwid = hwid, nick = vig_get_game_nick() },
+			data = { key = key, hwid = hwid, nick = vig_get_game_nick(), org = vig_game_org or "" },
 			timeout = 15,
 		})
 	end)
@@ -4962,6 +5195,7 @@ function main()
 	initialize_commands()
 	vig_license_gate()
 	vig_license_watch_loop()
+	vig_start_stats_reader()
 
 	SPEC_JSON_PATH = get_spec_json_path()
 	SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
