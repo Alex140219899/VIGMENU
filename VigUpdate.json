@@ -1,8 +1,8 @@
 {
 
-  "current_version": "6.2.3",
+  "current_version": "6.2.4",
 
-  "update_info": "При входе скрипт читает организацию из /stats",
+  "update_info": "При входе скрипт читает организацию и должность из /stats",
 
   "update_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigMenu2.0.lua",
 

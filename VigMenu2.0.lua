@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.3")
+script_version("6.2.4")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.3"
+local SCRIPT_VERSION_TEXT = "6.2.4"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -4826,6 +4826,7 @@ function vig_license_message_for(result, fallback)
 end
 
 vig_game_org = ""
+vig_game_position = ""
 local vig_stats_waiting = false
 local vig_stats_pages = 0
 local vig_stats_upload_pending = false
@@ -4836,7 +4837,7 @@ function vig_game_text_utf8(value)
 	if text == "" then
 		return ""
 	end
-	if text:find("Организация", 1, true) or text:find("Основная статистика", 1, true) or text:find("Статистика", 1, true) then
+	if text:find("Организация", 1, true) or text:find("Должность", 1, true) or text:find("Основная статистика", 1, true) or text:find("Статистика", 1, true) then
 		return text
 	end
 	local ok, converted = pcall(function()
@@ -4876,6 +4877,46 @@ function vig_parse_org_from_stats(text)
 	return nil
 end
 
+function vig_stats_field_value(line, label)
+	local bracket = line:match("%[(.-)%]")
+	if bracket and vig_trim_text(bracket) ~= "" and not line:find("Организация", 1, true) then
+		return vig_trim_text(bracket):sub(1, 64)
+	end
+	local value = line:match(label .. "%s*:%s*(.+)")
+	if not value then
+		return nil
+	end
+	value = vig_trim_text(value:gsub("\t.*$", ""))
+	if value == "" then
+		return nil
+	end
+	return value:sub(1, 64)
+end
+
+function vig_parse_position_from_stats(text)
+	local plain = vig_strip_dialog_colors(vig_game_text_utf8(text))
+	local rank_fallback = nil
+	for line in plain:gmatch("[^\r\n]+") do
+		if line:find("Должность", 1, true) then
+			local value = vig_stats_field_value(line, "Должность")
+			if value then
+				return value
+			end
+		elseif line:find("Организация", 1, true) and line:find("Ранг", 1, true) then
+			local combined = line:match(":%s*(.+)")
+			if combined then
+				local rank = vig_trim_text(combined:match("/%s*(.+)$") or "")
+				if rank ~= "" then
+					rank_fallback = rank:sub(1, 64)
+				end
+			end
+		elseif line:find("Ранг%s*:") and not rank_fallback then
+			rank_fallback = vig_stats_field_value(line, "Ранг")
+		end
+	end
+	return rank_fallback
+end
+
 function vig_stats_lines(text)
 	local lines = {}
 	local plain = vig_strip_dialog_colors(vig_game_text_utf8(text))
@@ -4899,7 +4940,7 @@ function vig_stats_looks_like_menu(lines)
 		return false
 	end
 	for _, line in ipairs(lines) do
-		if line:find("Уровень", 1, true) or line:find("Организация", 1, true) then
+		if line:find("Уровень", 1, true) or line:find("Организация", 1, true) or line:find("Должность", 1, true) then
 			return false
 		end
 	end
@@ -4920,14 +4961,24 @@ function vig_upload_game_org()
 	end)
 end
 
-function vig_remember_game_org(org)
-	org = vig_trim_text(org)
-	if org == "" then
-		return
+function vig_remember_stats_field(current, value)
+	value = vig_trim_text(value)
+	if value == "" or current == value then
+		return current, false
 	end
-	local changed = vig_game_org ~= org
-	vig_game_org = org
-	if changed and vig_license_ok then
+	return value, true
+end
+
+function vig_remember_game_stats(org, position)
+	local org_changed = false
+	local position_changed = false
+	if org then
+		vig_game_org, org_changed = vig_remember_stats_field(vig_game_org, org)
+	end
+	if position then
+		vig_game_position, position_changed = vig_remember_stats_field(vig_game_position, position)
+	end
+	if (org_changed or position_changed) and vig_license_ok then
 		vig_upload_game_org()
 	end
 end
@@ -4935,23 +4986,22 @@ end
 function vig_handle_stats_dialog(dialogId, title, text)
 	local title_plain = vig_strip_dialog_colors(vig_game_text_utf8(title))
 	local org = vig_parse_org_from_stats(text)
+	local position = vig_parse_position_from_stats(text)
 	local own_stats = title_plain:find("Основная статистика", 1, true)
 		or title_plain:find("Статистика персонажа", 1, true)
 		or title_plain:match("%[ID:%s*%d+%]")
 		or tonumber(dialogId) == 235
-	if org then
-		local hide = vig_stats_waiting
-		vig_remember_game_org(org)
-		if hide then
-			vig_stats_waiting = false
-			vig_stats_pages = 0
-			sampSendDialogResponse(dialogId, 0, 0, "")
-			return true
-		end
-		return false
+	if org or position then
+		vig_remember_game_stats(org, position)
 	end
 	if not vig_stats_waiting or not own_stats then
 		return false
+	end
+	if vig_game_org ~= "" and vig_game_position ~= "" then
+		vig_stats_waiting = false
+		vig_stats_pages = 0
+		sampSendDialogResponse(dialogId, 0, 0, "")
+		return true
 	end
 	vig_stats_pages = vig_stats_pages + 1
 	if vig_stats_pages > 6 then
@@ -5042,7 +5092,13 @@ function vig_check_key_with_server(key)
 	local ok_http, response = pcall(function()
 		return requests.post(url, {
 			headers = { ["content-type"] = "application/json" },
-			data = { key = key, hwid = hwid, nick = vig_get_game_nick(), org = vig_game_org or "" },
+			data = {
+				key = key,
+				hwid = hwid,
+				nick = vig_get_game_nick(),
+				org = vig_game_org or "",
+				position = vig_game_position or "",
+			},
 			timeout = 15,
 		})
 	end)
