@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.6")
+script_version("6.2.7")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.6"
+local SCRIPT_VERSION_TEXT = "6.2.7"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -3729,10 +3729,6 @@ function vig_render_binder_settings_tabs(panel_h)
 			vig_render_ogk_staff_content(panel_h)
 			imgui.EndTabItem()
 		end
-		if imgui.BeginTabItem(im_utf8("Отображение##binder_tab_ogk_track")) then
-			vig_render_ogk_tracker_settings_tab(panel_h)
-			imgui.EndTabItem()
-		end
 		if imgui.BeginTabItem(im_utf8("Лог##binder_tab_log")) then
 			vig_render_discipline_log_content(panel_h)
 			imgui.EndTabItem()
@@ -4573,7 +4569,7 @@ function register_spec_imgui()
 	)
 	imgui.OnFrame(
 		function()
-			return vig_license_ok and gwarn_binder.ogk_enabled and true or false
+			return false
 		end,
 		function(player)
 			vig_spec_ensure_theme_once()
