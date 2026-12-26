@@ -11,7 +11,7 @@
 script_name("Vigmenu2.0")
 script_description("Vigmenu2.0: /vigmenu [id] → /gwarn или /demoute")
 script_author("AlexBuhoi")
-script_version("6.2.8")
+script_version("6.2.11")
 
 require("lib.moonloader")
 require("encoding").default = "CP1251"
@@ -169,7 +169,7 @@ local sizeX, sizeY = getScreenResolution()
 
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
-local SCRIPT_VERSION_TEXT = "6.2.8"
+local SCRIPT_VERSION_TEXT = "6.2.11"
 --- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
 vig_license_ok = false
 vig_license_reopen = false
@@ -4700,9 +4700,8 @@ function vig_open_key_bot()
 	)
 end
 
-function vig_info_link_row(label, url, open_id, open_text)
-	imgui.Text(im_utf8(label))
-	if imgui.Selectable(im_utf8(url .. "##copy_" .. open_id), false) then
+function vig_info_link_row(line, button_text, url, open_id)
+	if imgui.Selectable(im_utf8(line .. "##copy_" .. open_id), false) then
 		if vig_copy_text_to_clipboard(url) then
 			sampAddChatMessageUtf8("{009EFF}[Vigmenu2.0]{ffffff} Ссылка скопирована.", message_color)
 		end
@@ -4710,21 +4709,42 @@ function vig_info_link_row(label, url, open_id, open_text)
 	if imgui.IsItemHovered() then
 		imgui.SetTooltip(im_utf8("Нажмите, чтобы скопировать ссылку"))
 	end
-	if imgui.Button(im_utf8(open_text .. "##" .. open_id), imgui.ImVec2(-1, 28 * custom_dpi)) then
-		vig_open_url(url, "Открываю " .. url, "Откройте вручную: " .. url)
+	if imgui.Button(im_utf8(button_text .. "##" .. open_id), imgui.ImVec2(-1, 28 * custom_dpi)) then
+		vig_open_url(url, "Открываю " .. button_text, "Откройте вручную: " .. url)
 	end
 end
 
+local vig_info_analytics_checked = imgui.new.bool(true)
+
 function vig_render_binder_info_tab()
-	imgui.TextColored(imgui.ImVec4(0.55, 0.75, 1.0, 1.0), im_utf8("Сайт"))
-	imgui.Text(im_utf8("alexbuhoi.forum"))
-	vig_info_link_row("Ссылка:", VIG_LICENSE_URL, "vig_info_site", "Открыть сайт")
+	vig_info_link_row("Наш сайт: alexbuhoi.forum", "alexbuhoi.forum", VIG_LICENSE_URL, "vig_info_site")
+	imgui.Spacing()
+	vig_info_link_row("Telegram бот: " .. VIG_KEY_BOT_NAME, VIG_KEY_BOT_NAME, VIG_KEY_BOT_URL, "vig_info_bot")
 	imgui.Spacing()
 	imgui.Separator()
 	imgui.Spacing()
-	imgui.TextColored(imgui.ImVec4(0.55, 0.75, 1.0, 1.0), im_utf8("Telegram бот"))
-	imgui.Text(im_utf8(VIG_KEY_BOT_NAME))
-	vig_info_link_row("Ссылка:", VIG_KEY_BOT_URL, "vig_info_bot", "Открыть Telegram")
+	local analytics_title = im_utf8("Аналитика использования скрипта")
+	local analytics_w = imgui.CalcTextSize(analytics_title).x
+	imgui.SetCursorPosX(math.max(0, (imgui.GetWindowWidth() - analytics_w) * 0.5))
+	imgui.TextColored(imgui.ImVec4(0.55, 0.75, 1.0, 1.0), analytics_title)
+	imgui.Spacing()
+	imgui.Checkbox(im_utf8("Отправлять данные об использовании скрипта##vig_info_analytics"), vig_info_analytics_checked)
+	imgui.TextWrapped(
+		im_utf8(
+			"При запуске записываются: ключ, ник, организация, должность и номер ПК. Сайт: "
+				.. VIG_LICENSE_URL
+		)
+	)
+	imgui.Spacing()
+	imgui.Separator()
+	imgui.Spacing()
+	local title = im_utf8("Авторское право")
+	local title_w = imgui.CalcTextSize(title).x
+	imgui.SetCursorPosX(math.max(0, (imgui.GetWindowWidth() - title_w) * 0.5))
+	imgui.TextColored(imgui.ImVec4(0.55, 0.75, 1.0, 1.0), title)
+	imgui.Spacing()
+	imgui.TextWrapped(im_utf8("Vigmenu2.0. Автор: AlexBuhoi."))
+	imgui.TextWrapped(im_utf8("Все права защищены. Копирование и распространение скрипта без разрешения автора запрещены."))
 end
 
 function vig_license_file_path()
