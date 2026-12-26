@@ -170,6 +170,8 @@ local sizeX, sizeY = getScreenResolution()
 local worked_dir = getWorkingDirectory():gsub("\\", "/")
 --- Синхронно с script_version() ниже (только приветствие / лог)
 local SCRIPT_VERSION_TEXT = "6.1.29"
+--- false, пока сервер не подтвердил ключ. Объявлено заранее: команды и оверлей читают этот флаг.
+vig_license_ok = false
 --- Манифест: VigUpdate.json в репозитории на GitHub (ветка main/master).
 local UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigUpdate.json"
 --- Тот же репозиторий через jsDelivr: у части игроков WinInet с игры не получает raw.githubusercontent.com (таймаут без колбэка).
@@ -2306,6 +2308,9 @@ function build_discipline_chat_line(player_id, article_reason, action_type)
 end
 
 function vig_binder_request_rp_stop()
+	if not vig_license_ok then
+		return
+	end
 	if vig_binder_rp_active then
 		vig_binder_rp_stop = true
 	end
@@ -2323,6 +2328,9 @@ function try_register_binder_hotkeys()
 			local keys = decodeJson(raw)
 			if type(keys) == "table" then
 				hotkey.RegisterHotKey(GWARN_BINDER_HOTKEY_NAME, false, keys, function()
+					if not vig_license_ok then
+						return
+					end
 					if sampIsCursorActive and sampIsCursorActive() then
 						return
 					end
@@ -3657,6 +3665,9 @@ function vig_set_log_pending(action_type, player_id, article_reason)
 end
 
 function vig_try_log_from_server_message(text)
+	if not vig_license_ok then
+		return
+	end
 	if not vig_log_pending then
 		return
 	end
@@ -3881,6 +3892,10 @@ function is_valid_target_id(id)
 end
 
 function process_gwarn_menu_command_arg(arg)
+	if not vig_license_ok then
+		sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Сначала введите ключ. Без ключа скрипт не работает.", message_color)
+		return
+	end
 	SPEC_JSON_PATH = get_spec_json_path()
 	SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
 	load_gwarn_binder_settings()
@@ -3955,6 +3970,9 @@ function try_intercept_outgoing_command(text)
 		return true
 	end
 	if cmd == GWARN_RELOAD_CMD then
+		if not vig_license_ok then
+			return true
+		end
 		local ok, err = pcall(function()
 			SPEC_JSON_PATH = get_spec_json_path()
 			SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
@@ -4141,7 +4159,7 @@ function register_spec_imgui()
 	end
 	imgui.OnFrame(
 		function()
-			return SpecMenu.Window[0]
+			return vig_license_ok and SpecMenu.Window[0]
 		end,
 		function(player)
 			vig_apply_cursor_arizona(player)
@@ -4429,7 +4447,7 @@ function register_spec_imgui()
 	)
 	imgui.OnFrame(
 		function()
-			return gwarn_binder.ogk_enabled and true or false
+			return vig_license_ok and gwarn_binder.ogk_enabled and true or false
 		end,
 		function(player)
 			vig_spec_ensure_theme_once()
@@ -4457,6 +4475,9 @@ function initialize_commands()
 		process_gwarn_menu_command_arg(arg or "")
 	end)
 	sampRegisterChatCommand(GWARN_RELOAD_CMD, function()
+		if not vig_license_ok then
+			return
+		end
 		SPEC_JSON_PATH = get_spec_json_path()
 		SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
 		load_gwarn_binder_settings()
@@ -4507,6 +4528,283 @@ function welcome_gwarn_message()
 	end
 end
 
+--- Проверка ключа: без успешного ответа сервера меню, команды и оверлей не запускаются.
+local VIG_LICENSE_URL = ""
+local vig_license_busy = false
+local vig_license_status = "Введите ключ из бота."
+local vig_license_imgui_ready = false
+local VigLicenseUi = {
+	Window = imgui.new.bool(false),
+	input = imgui.new.char[64](),
+}
+
+function vig_license_file_path()
+	return (get_spec_data_dir() .. "/license.json"):gsub("\\", "/")
+end
+
+function vig_license_api_url()
+	local custom = get_spec_data_dir() .. "/license_api.txt"
+	if doesFileExist(custom) then
+		local f = io.open(custom, "r")
+		if f then
+			local url = (f:read("*a") or ""):match("^%s*(.-)%s*$") or ""
+			f:close()
+			if url ~= "" then
+				return vig_license_normalize_api_url(url)
+			end
+		end
+	end
+	return vig_license_normalize_api_url(VIG_LICENSE_URL)
+end
+
+function vig_license_normalize_api_url(url)
+	url = tostring(url or ""):match("^%s*(.-)%s*$") or ""
+	url = url:gsub("/+$", "")
+	if url == "" then
+		return ""
+	end
+	if not url:find("/api/vig/license", 1, true) then
+		url = url .. "/api/vig/license"
+	end
+	return url
+end
+
+function vig_normalize_key(raw)
+	raw = tostring(raw or ""):upper():gsub("%s+", "")
+	return raw
+end
+
+function vig_load_saved_key()
+	local path = vig_license_file_path()
+	if not doesFileExist(path) then
+		return ""
+	end
+	local f = io.open(path, "r")
+	if not f then
+		return ""
+	end
+	local body = f:read("*a") or ""
+	f:close()
+	if dkok and dkjson then
+		local ok, data = pcall(dkjson.decode, body)
+		if ok and type(data) == "table" then
+			return vig_normalize_key(data.key)
+		end
+	end
+	return vig_normalize_key(body)
+end
+
+function vig_save_key(key)
+	ensure_spec_data_dir()
+	local f = io.open(vig_license_file_path(), "w")
+	if not f then
+		return false
+	end
+	local payload = "{\"key\":\"" .. tostring(key or ""):gsub("\"", "") .. "\"}"
+	if dkok and dkjson then
+		payload = dkjson.encode({ key = key })
+	end
+	f:write(payload)
+	f:close()
+	return true
+end
+
+function vig_clear_saved_key()
+	local path = vig_license_file_path()
+	if doesFileExist(path) then
+		os.remove(path)
+	end
+end
+
+function vig_get_hwid()
+	local ok_ffi, ffi = pcall(require, "ffi")
+	if ok_ffi and ffi then
+		pcall(function()
+			ffi.cdef([[
+				typedef void* HKEY;
+				long __stdcall RegOpenKeyExA(HKEY hKey, const char* lpSubKey, unsigned long ulOptions, unsigned long samDesired, HKEY* phkResult);
+				long __stdcall RegQueryValueExA(HKEY hKey, const char* lpValueName, unsigned long* lpReserved, unsigned long* lpType, unsigned char* lpData, unsigned long* lpcbData);
+				long __stdcall RegCloseKey(HKEY hKey);
+			]])
+		end)
+		local ok_read, guid = pcall(function()
+			local handle = ffi.new("HKEY[1]")
+			local hklm = ffi.cast("HKEY", 0x80000002)
+			if ffi.C.RegOpenKeyExA(hklm, "SOFTWARE\\Microsoft\\Cryptography", 0, 0x20019, handle) ~= 0 then
+				return nil
+			end
+			local buf = ffi.new("unsigned char[256]")
+			local size = ffi.new("unsigned long[1]", 256)
+			local typ = ffi.new("unsigned long[1]")
+			local rc = ffi.C.RegQueryValueExA(handle[0], "MachineGuid", nil, typ, buf, size)
+			ffi.C.RegCloseKey(handle[0])
+			if rc ~= 0 then
+				return nil
+			end
+			return ffi.string(buf)
+		end)
+		if ok_read and type(guid) == "string" and guid ~= "" then
+			return guid
+		end
+	end
+	local name = tostring(os.getenv("COMPUTERNAME") or "pc")
+	local user = tostring(os.getenv("USERNAME") or "user")
+	return name .. "-" .. user
+end
+
+function vig_license_message_for(result, fallback)
+	if type(result) == "table" and type(result.message) == "string" and result.message ~= "" then
+		return result.message
+	end
+	return fallback or "Ключ не принят."
+end
+
+function vig_check_key_with_server(key)
+	key = vig_normalize_key(key)
+	if key == "" then
+		return false, "Введите ключ."
+	end
+	local url = vig_license_api_url()
+	if url == "" then
+		return false, "Сервер проверки ключа не настроен."
+	end
+	local hwid = vig_get_hwid()
+	local ok_req, requests = pcall(require, "requests")
+	if not ok_req or not requests or not requests.post then
+		return false, "Не удалось проверить ключ: нет модуля requests."
+	end
+	local ok_http, response = pcall(function()
+		return requests.post(url, {
+			headers = { ["content-type"] = "application/json" },
+			data = { key = key, hwid = hwid },
+			timeout = 15,
+		})
+	end)
+	if not ok_http or not response then
+		return false, "Сервер ключей недоступен. Скрипт не запущен."
+	end
+	local decoded = nil
+	if response.json then
+		local ok_json, data = pcall(response.json)
+		if ok_json then
+			decoded = data
+		end
+	end
+	if tonumber(response.status_code) == 200 and type(decoded) == "table" and decoded.ok then
+		return true, "Ключ принят."
+	end
+	return false, vig_license_message_for(decoded, "Ключ не найден, удалён или привязан к другому ПК.")
+end
+
+function vig_try_authorize(key, silent)
+	if vig_license_busy then
+		return
+	end
+	vig_license_busy = true
+	vig_license_status = "Проверяю ключ…"
+	lua_thread.create(function()
+		local ok, message = vig_check_key_with_server(key)
+		if ok then
+			vig_save_key(vig_normalize_key(key))
+			vig_license_ok = true
+			vig_license_status = message
+			VigLicenseUi.Window[0] = false
+			if not silent then
+				sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Ключ принят. Скрипт запущен.", message_color)
+			end
+		else
+			vig_license_ok = false
+			vig_license_status = message
+			VigLicenseUi.Window[0] = true
+			if message:find("удал", 1, true) or message:find("не найден", 1, true) then
+				vig_clear_saved_key()
+			end
+			sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} " .. message, message_color)
+		end
+		vig_license_busy = false
+	end)
+end
+
+function register_vig_license_imgui()
+	if vig_license_imgui_ready then
+		return
+	end
+	imgui.OnFrame(
+		function()
+			return VigLicenseUi.Window[0] and true or false
+		end,
+		function()
+			imgui.SetNextWindowPos(imgui.ImVec2(sizeX / 2, sizeY / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
+			imgui.SetNextWindowSize(imgui.ImVec2(420 * custom_dpi, 0), imgui.Cond.Always)
+			imgui.Begin(im_utf8("VigMenu — ключ##vig_license"), VigLicenseUi.Window, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.AlwaysAutoResize)
+			imgui.TextWrapped(im_utf8("Без действующего ключа скрипт не запускается."))
+			imgui.TextWrapped(im_utf8("Ключ выдаёт администратор в боте, кнопка «Скрипт»."))
+			imgui.Spacing()
+			imgui.PushItemWidth(-1)
+			imgui.InputTextWithHint("##vig_key", im_utf8("XXXX-XXXX-XXXX-XXXX"), VigLicenseUi.input, 64)
+			imgui.PopItemWidth()
+			imgui.Spacing()
+			imgui.TextWrapped(im_utf8(vig_license_status or ""))
+			imgui.Spacing()
+			if vig_license_busy then
+				imgui.Text(im_utf8("Проверка…"))
+			elseif imgui.Button(im_utf8("Активировать##vig_activate"), imgui.ImVec2(-1, 30 * custom_dpi)) then
+				vig_try_authorize(charbuf_to_utf8(VigLicenseUi.input, 64), false)
+			end
+			imgui.End()
+			if not VigLicenseUi.Window[0] and not vig_license_ok then
+				VigLicenseUi.Window[0] = true
+			end
+		end
+	)
+	vig_license_imgui_ready = true
+end
+
+function vig_license_gate()
+	register_vig_license_imgui()
+	local saved = vig_load_saved_key()
+	if saved ~= "" then
+		utf8_to_charbuf(saved, VigLicenseUi.input, 64)
+		vig_try_authorize(saved, true)
+		local waited = 0
+		while vig_license_busy and waited < 200 do
+			wait(100)
+			waited = waited + 1
+		end
+	end
+	if vig_license_ok then
+		return true
+	end
+	VigLicenseUi.Window[0] = true
+	sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} Введите ключ. Без ключа скрипт не откроется.", message_color)
+	while not vig_license_ok do
+		wait(200)
+	end
+	return true
+end
+
+function vig_license_watch_loop()
+	lua_thread.create(function()
+		while true do
+			wait(60000)
+			if vig_license_ok then
+				local saved = vig_load_saved_key()
+				local ok, message = vig_check_key_with_server(saved)
+				if not ok then
+					vig_license_ok = false
+					SpecMenu.Window[0] = false
+					vig_license_status = message
+					VigLicenseUi.Window[0] = true
+					if message:find("удал", 1, true) or message:find("не найден", 1, true) then
+						vig_clear_saved_key()
+					end
+					sampAddChatMessageUtf8("{009EFF}[Vigmenu]{ffffff} " .. message, message_color)
+				end
+			end
+		end
+	end)
+end
+
 function main()
 	if not isSampLoaded() or not isSampfuncsLoaded() then
 		print("[gwarnn] СТОП: не загружены SAMP или sampfuncs (установите sampfuncs, запускайте в мультиплеере)")
@@ -4520,7 +4818,9 @@ function main()
 		return
 	end
 	_G.VIGMENU_GWARNN_LOADED = true
-	print("[gwarnn] main() OK — сначала команды, затем ImGui (так /vigmenu работает даже при сбое темы)")
+	print("[gwarnn] main() OK — сначала проверка ключа, затем команды и меню")
+	vig_license_gate()
+	vig_license_watch_loop()
 
 	SPEC_JSON_PATH = get_spec_json_path()
 	SPEC_BINDER_JSON_PATH = get_spec_binder_json_path()
