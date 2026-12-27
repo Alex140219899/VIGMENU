@@ -1,8 +1,8 @@
 {
 
-  "current_version": "6.2.12",
+  "current_version": "6.2.13",
 
-  "update_info": "Скрипт выдаётся защищённым файлом VigMenu2.0.lua",
+  "update_info": "Исправлено торможение вкладки Лог",
 
   "update_url": "https://raw.githubusercontent.com/Alex140219899/VIGMENU/main/VigMenu2.0.lua",
 
